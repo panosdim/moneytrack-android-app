@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.panosdim.moneytrack.R
 import com.panosdim.moneytrack.paddingExtraLarge
@@ -74,7 +75,13 @@ fun HeaderBar(
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
-                placeholder = { Text(stringResource(id = R.string.comment_search)) },
+                placeholder = {
+                    Text(
+                        text = stringResource(id = R.string.comment_search),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 leadingIcon = {
                     if (query.isNotEmpty()) {
                         Icon(

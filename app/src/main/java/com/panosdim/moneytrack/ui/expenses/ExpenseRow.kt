@@ -9,13 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,22 +25,6 @@ import com.panosdim.moneytrack.utils.removeEmojis
 import com.panosdim.moneytrack.utils.toLocalDate
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import kotlin.math.abs
-
-private val avatarPalette = listOf(
-    Color(0xFFF28B71),
-    Color(0xFF4A6A8F),
-    Color(0xFFE59A3C),
-    Color(0xFF5B8C6A),
-    Color(0xFF8E6BBF),
-    Color(0xFFC75C7A),
-    Color(0xFF3F8F9B),
-    Color(0xFF5A5F6B),
-)
-
-/** Stable background colour for a category avatar, derived from its name. */
-fun categoryAvatarColor(categoryName: String): Color =
-    avatarPalette[abs(categoryName.hashCode()) % avatarPalette.size]
 
 /** Formats a group date as e.g. "Yesterday · 11 Dec 2026" or "Thursday · 10 Dec 2026". */
 fun String.formatGroupDate(): String {
@@ -59,12 +41,13 @@ fun String.formatGroupDate(): String {
 @Composable
 fun CategoryAvatar(categoryName: String, modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier
-            .size(40.dp)
-            .background(categoryAvatarColor(removeEmojis(categoryName)), CircleShape),
-        contentAlignment = Alignment.Center
+        modifier = modifier.size(40.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(extractEmojis(categoryName), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = extractEmojis(categoryName),
+            style = MaterialTheme.typography.headlineSmall,
+        )
     }
 }
 
