@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.emoji2.emojipicker.EmojiPickerView
 import com.panosdim.moneytrack.R
@@ -89,6 +90,8 @@ fun CategoryIconPicker(icon: String, onIconSelected: (String) -> Unit) {
                                         onIconSelected(result.emoji)
                                         showPicker = false
                                     }.padding(6.dp),
+                                    fontSize = 30.sp,
+                                    lineHeight = 36.sp,
                                     maxLines = 1
                                 )
                             }

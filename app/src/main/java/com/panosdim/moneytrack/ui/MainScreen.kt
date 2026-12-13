@@ -2,6 +2,8 @@ package com.panosdim.moneytrack.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -27,6 +29,7 @@ import com.panosdim.moneytrack.utils.BottomNavItem
 fun MainScreen() {
     val navController = rememberNavController()
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = { BottomNavigation(navController = navController) }
     ) { innerPadding ->
         NavigationGraph(navController = navController, innerPadding)
@@ -38,7 +41,7 @@ fun NavigationGraph(navController: NavHostController, paddingValues: PaddingValu
     NavHost(
         navController,
         startDestination = BottomNavItem.Expenses.screenRoute,
-        modifier = Modifier.padding(paddingValues)
+        modifier = Modifier.padding(paddingValues).consumeWindowInsets(paddingValues)
     ) {
         composable(BottomNavItem.Expenses.screenRoute) {
             ExpensesScreen()
