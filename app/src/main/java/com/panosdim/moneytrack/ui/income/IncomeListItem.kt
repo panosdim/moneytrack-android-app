@@ -7,7 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.panosdim.moneytrack.models.Income
-import com.panosdim.moneytrack.ui.theme.IncomeColor
+import com.panosdim.moneytrack.ui.theme.moneyColors
 import com.panosdim.moneytrack.utils.formatDate
 import com.panosdim.moneytrack.utils.moneyFormat
 import java.time.format.DateTimeFormatter
@@ -20,15 +20,6 @@ fun IncomeListItem(
     val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM yyyy")
 
     ListItem(
-        headlineContent = {
-            Text(
-                incomeItem.date.formatDate(
-                    dateFormatter,
-                    addTodayAndYesterdayInfo = false
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-        },
         supportingContent = {
             if (incomeItem.comment.isNotBlank()) {
                 Text(incomeItem.comment)
@@ -37,12 +28,20 @@ fun IncomeListItem(
         trailingContent = {
             Text(
                 text = moneyFormat(incomeItem.amount),
-                style = MaterialTheme.typography.headlineSmall,
-                color = IncomeColor
+                style = MaterialTheme.typography.titleMedium,
+                color = moneyColors.income
             )
         },
         modifier = Modifier.clickable {
             selectedIncome(incomeItem)
         }
-    )
+    ) {
+        Text(
+            incomeItem.date.formatDate(
+                dateFormatter,
+                addTodayAndYesterdayInfo = false
+            ),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
 }

@@ -25,7 +25,4 @@ class ExpensesViewModel : ViewModel() {
         return ExpensesRepository.update(expense)
     }
 
-    fun years(): Flow<List<Int>> {
-        return ExpensesRepository.years()
-    }
 }

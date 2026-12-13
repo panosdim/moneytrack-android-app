@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.Flow
 class CategoriesViewModel : ViewModel() {
     val categories = CategoriesRepository.get()
 
+    fun fetchAllCategories(): Flow<List<Category>> = CategoriesRepository.getAll()
+
     fun removeCategory(category: Category): Flow<Response<Unit>> {
         return CategoriesRepository.delete(category)
     }

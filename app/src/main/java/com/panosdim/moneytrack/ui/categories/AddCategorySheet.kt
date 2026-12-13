@@ -1,6 +1,5 @@
 package com.panosdim.moneytrack.ui.categories
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -46,15 +44,16 @@ import com.panosdim.moneytrack.models.Category
 import com.panosdim.moneytrack.models.FieldState
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
+import com.panosdim.moneytrack.ui.LocalScreenSnackbar
 import com.panosdim.moneytrack.utils.removeEmojis
 import com.panosdim.moneytrack.viewmodels.CategoriesViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddCategorySheet(categories: List<Category>, bottomSheetState: SheetState) {
-    if (bottomSheetState.isVisible) {
-        val context = LocalContext.current
+fun AddCategorySheet(categories: List<Category>, bottomSheetState: SheetState, onDismiss: () -> Unit) {
+        val snackbarHostState = LocalScreenSnackbar.current
+        val strCategoryAdded = stringResource(R.string.category_added)
         val viewModel: CategoriesViewModel = viewModel()
         val categoryName = remember { FieldState("") }
         val scope = rememberCoroutineScope()
@@ -94,7 +93,7 @@ fun AddCategorySheet(categories: List<Category>, bottomSheetState: SheetState) {
         validateCategory()
 
         ModalBottomSheet(
-            onDismissRequest = { scope.launch { bottomSheetState.hide() } },
+            onDismissRequest = onDismiss,
             sheetState = bottomSheetState,
         ) {
             Column(
@@ -166,23 +165,13 @@ fun AddCategorySheet(categories: List<Category>, bottomSheetState: SheetState) {
                                         is Response.Success -> {
                                             isLoading = false
 
-                                            Toast.makeText(
-                                                context, R.string.category_added,
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(strCategoryAdded) } }
 
-                                            scope.launch {
-                                                bottomSheetState.hide()
-                                            }
+                                            onDismiss()
                                         }
 
                                         is Response.Error -> {
-                                            Toast.makeText(
-                                                context,
-                                                it.errorMessage,
-                                                Toast.LENGTH_SHORT
-                                            )
-                                                .show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(it.errorMessage) } }
 
                                             isLoading = false
                                         }
@@ -206,5 +195,4 @@ fun AddCategorySheet(categories: List<Category>, bottomSheetState: SheetState) {
                 }
             }
         }
-    }
 }

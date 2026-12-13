@@ -173,12 +173,4 @@ object ExpensesRepository {
         }.flowOn(Dispatchers.IO)
     }
 
-    fun years(): Flow<List<Int>> {
-        return flow {
-            emit(client.get("years") {
-                contentType(ContentType.Application.Json)
-            }.body<List<Int>>())
-        }
-            .flowOn(Dispatchers.IO)
-    }
 }

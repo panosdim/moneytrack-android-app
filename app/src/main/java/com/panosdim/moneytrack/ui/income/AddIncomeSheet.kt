@@ -1,6 +1,5 @@
 package com.panosdim.moneytrack.ui.income
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.App
@@ -38,6 +36,7 @@ import com.panosdim.moneytrack.models.FieldState
 import com.panosdim.moneytrack.models.Income
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
+import com.panosdim.moneytrack.ui.LocalScreenSnackbar
 import com.panosdim.moneytrack.utils.toEpochMilli
 import com.panosdim.moneytrack.utils.toLocalDate
 import com.panosdim.moneytrack.viewmodels.IncomeViewModel
@@ -46,9 +45,9 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddIncomeSheet(bottomSheetState: SheetState) {
-    if (bottomSheetState.isVisible) {
-        val context = LocalContext.current
+fun AddIncomeSheet(bottomSheetState: SheetState, onDismiss: () -> Unit) {
+        val snackbarHostState = LocalScreenSnackbar.current
+        val strIncomeAdded = stringResource(R.string.income_added)
         val viewModel: IncomeViewModel = viewModel()
         val scope = rememberCoroutineScope()
 
@@ -76,7 +75,7 @@ fun AddIncomeSheet(bottomSheetState: SheetState) {
         validateAmount()
 
         ModalBottomSheet(
-            onDismissRequest = { scope.launch { bottomSheetState.hide() } },
+            onDismissRequest = onDismiss,
             sheetState = bottomSheetState,
         ) {
             Column(
@@ -91,9 +90,7 @@ fun AddIncomeSheet(bottomSheetState: SheetState) {
                     style = MaterialTheme.typography.headlineMedium
                 )
 
-                IncomeForm(datePickerState, incomeAmount, incomeComment) {
-                    validateAmount()
-                }
+                IncomeForm(datePickerState, incomeAmount, incomeComment, { validateAmount() })
 
                 if (isLoading) {
                     LinearProgressIndicator(
@@ -127,23 +124,13 @@ fun AddIncomeSheet(bottomSheetState: SheetState) {
                                                 is Response.Success -> {
                                                     isLoading = false
 
-                                                    Toast.makeText(
-                                                        context, R.string.income_added,
-                                                        Toast.LENGTH_LONG
-                                                    ).show()
+                                                    snackbarHostState?.let { host -> scope.launch { host.showSnackbar(strIncomeAdded) } }
 
-                                                    scope.launch {
-                                                        bottomSheetState.hide()
-                                                    }
+                                                    onDismiss()
                                                 }
 
                                                 is Response.Error -> {
-                                                    Toast.makeText(
-                                                        context,
-                                                        it.errorMessage,
-                                                        Toast.LENGTH_SHORT
-                                                    )
-                                                        .show()
+                                                    snackbarHostState?.let { host -> scope.launch { host.showSnackbar(it.errorMessage) } }
 
                                                     isLoading = false
                                                 }
@@ -168,5 +155,4 @@ fun AddIncomeSheet(bottomSheetState: SheetState) {
                 }
             }
         }
-    }
 }

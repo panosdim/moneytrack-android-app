@@ -1,16 +1,17 @@
 package com.panosdim.moneytrack.ui.categories
 
-import android.widget.Toast
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -25,11 +26,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,11 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.R
@@ -52,6 +61,8 @@ import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
 import com.panosdim.moneytrack.prefs
 import com.panosdim.moneytrack.rest.client
+import com.panosdim.moneytrack.ui.FetchErrorSnackbar
+import com.panosdim.moneytrack.ui.ProvideScreenSnackbar
 import com.panosdim.moneytrack.utils.DisposableEffectWithLifecycle
 import com.panosdim.moneytrack.utils.extractEmojis
 import com.panosdim.moneytrack.utils.isJWTExpired
@@ -62,242 +73,210 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoriesScreen() {
-    val context = LocalContext.current
+    val strCategoriesRetrieveError = stringResource(R.string.categories_retrieve_error)
+    val strRetry = stringResource(R.string.retry)
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val categoriesViewModel: CategoriesViewModel = viewModel()
     val listState = rememberLazyListState()
-    val expandedFab by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex == 0
-        }
+    var expandedFab by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        var previousIndex = listState.firstVisibleItemIndex
+        var previousOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collectLatest { [index, offset] ->
+                if (index == 0 && offset == 0) expandedFab = true
+                else if (index != previousIndex || offset != previousOffset) {
+                    expandedFab = index < previousIndex || (index == previousIndex && offset < previousOffset)
+                }
+                previousIndex = index
+                previousOffset = offset
+            }
     }
     var category: Category? by remember { mutableStateOf(null) }
-
-    val skipPartiallyExpanded by remember { mutableStateOf(true) }
-    val addCategorySheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = skipPartiallyExpanded
-    )
-    val editCategorySheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = skipPartiallyExpanded
-    )
-
-    var isLoadingCategories by remember {
-        mutableStateOf(false)
-    }
-
-    var isJWTExpired by remember {
-        mutableStateOf(false)
-    }
-
-    val isLoading by remember {
-        derivedStateOf { isLoadingCategories || isJWTExpired }
-    }
-
+    val addCategorySheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val editCategorySheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    var showAddCategory by remember { mutableStateOf(false) }
+    var isLoadingCategories by remember { mutableStateOf(false) }
+    var isJWTExpired by remember { mutableStateOf(false) }
+    val isLoading by remember { derivedStateOf { isLoadingCategories || isJWTExpired } }
     var searchText by rememberSaveable { mutableStateOf("") }
-
+    val searchBarState = rememberSearchBarState()
+    val searchFieldState = rememberTextFieldState(searchText)
+    LaunchedEffect(searchText) {
+        if (searchFieldState.text.toString() != searchText) searchFieldState.setTextAndPlaceCursorAtEnd(searchText)
+    }
+    LaunchedEffect(searchFieldState) {
+        snapshotFlow { searchFieldState.text.toString() }.collect { text ->
+            if (text != searchText) searchText = text
+        }
+    }
     var categories by remember { mutableStateOf(emptyList<Category>()) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val latestCategories by rememberUpdatedState(categories)
+    val latestSearchText by rememberUpdatedState(searchText)
 
-    DisposableEffectWithLifecycle(
-        onResume = {
-            if (isJWTExpired()) {
-                isJWTExpired = true
-                scope.launch {
-                    kotlin.runCatching {
-                        client.post("login") {
-                            contentType(ContentType.Application.Json)
-                            setBody(LoginRequest())
-                        }.body<LoginResponse>()
-                    }.onSuccess {
-                        prefs.token = it.token
-                        isJWTExpired = false
-                    }
+    DisposableEffectWithLifecycle(onResume = {
+        if (isJWTExpired()) {
+            isJWTExpired = true
+            scope.launch {
+                kotlin.runCatching {
+                    client.post("login") {
+                        contentType(ContentType.Application.Json)
+                        setBody(LoginRequest())
+                    }.body<LoginResponse>()
+                }.onSuccess {
+                    prefs.token = it.token
+                    isJWTExpired = false
                 }
             }
         }
-    )
+    })
 
+    val categoriesResponse = categoriesViewModel.categories.collectAsStateWithLifecycle(initialValue = Response.Loading)
+    fun retryFetch() {
+        scope.launch {
+            try { categoriesViewModel.fetchAllCategories().collect { categories = it } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { snackbarHostState.showSnackbar(strCategoriesRetrieveError) }
+        }
+    }
+    FetchErrorSnackbar(categoriesResponse.value, snackbarHostState, ::retryFetch)
     if (!isJWTExpired) {
-        val categoriesResponse =
-            categoriesViewModel.categories.collectAsStateWithLifecycle(initialValue = Response.Loading)
-
         when (categoriesResponse.value) {
             is Response.Success -> {
                 isLoadingCategories = false
-
-                categories =
-                    (categoriesResponse.value as Response.Success<List<Category>>).data
+                categories = (categoriesResponse.value as Response.Success<List<Category>>).data
             }
-
             is Response.Error -> {
-                Toast.makeText(
-                    context,
-                    (categoriesResponse.value as Response.Error).errorMessage,
-                    Toast.LENGTH_SHORT
-                )
-                    .show()
-
                 isLoadingCategories = false
             }
+            is Response.Loading -> isLoadingCategories = true
+        }
+    }
 
-            is Response.Loading -> {
-                isLoadingCategories = true
+    fun refresh() {
+        if (isRefreshing) return
+        scope.launch {
+            isRefreshing = true
+            try {
+                categoriesViewModel.fetchAllCategories().collect { categories = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                isRefreshing = false
+                val result = snackbarHostState.showSnackbar(strCategoriesRetrieveError, strRetry)
+                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) refresh()
+            } finally {
+                isRefreshing = false
             }
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .wrapContentSize(Alignment.Center)
-    ) {
-        if (isLoading) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center)
+    Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                ExtendedFloatingActionButton(
+                    onClick = { showAddCategory = true },
+                    expanded = expandedFab,
+                    icon = { Icon(Icons.Filled.Add, stringResource(R.string.add_category)) },
+                    text = { Text(stringResource(R.string.add_category)) }
                 )
             }
-        } else {
-            Scaffold(
-                floatingActionButton = {
-                    ExtendedFloatingActionButton(
-                        onClick = { scope.launch { addCategorySheetState.show() } },
-                        expanded = expandedFab,
-                        icon = {
-                            Icon(
-                                Icons.Filled.Add,
-                                stringResource(id = R.string.add_category)
-                            )
-                        },
-                        text = { Text(text = stringResource(id = R.string.add_category)) },
-                    )
-                }
-            ) { contentPadding ->
-                Column {
-                    SearchBar(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(paddingLarge),
-                        inputField = {
-                            SearchBarDefaults.InputField(
-                                expanded = false,
-                                onExpandedChange = {},
-                                placeholder = { Text(stringResource(id = R.string.category_search)) },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Search,
-                                        contentDescription = null
-                                    )
-                                },
-                                trailingIcon = {
-                                    if (searchText.isNotEmpty()) {
-                                        Icon(
-                                            Icons.Default.Clear,
-                                            contentDescription = null,
-                                            modifier = Modifier.clickable {
-                                                searchText = ""
-                                            })
-                                    }
-                                },
-                                query = searchText,
-                                onQueryChange = {
-                                    searchText = it
-                                },
-                                onSearch = {}
-                            )
-                        },
-                        expanded = false,
-                        onExpandedChange = {}
-                    ) {}
-
-                    // Show Categories
+        ) { contentPadding ->
+            if (isLoading) {
+                Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else Column(Modifier.fillMaxSize().padding(contentPadding)) {
+                val searchShape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                SearchBar(
+                    state = searchBarState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = com.panosdim.moneytrack.paddingExtraLarge)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, searchShape),
+                    shape = searchShape,
+                    colors = SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            textFieldState = searchFieldState,
+                            searchBarState = searchBarState,
+                            placeholder = { Text(stringResource(R.string.category_search)) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchText.isNotEmpty()) {
+                                    Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.clear),
+                                        modifier = Modifier.clickable { searchText = "" })
+                                }
+                            },
+                            onSearch = {}
+                        )
+                    }
+                )
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = ::refresh,
+                    modifier = Modifier.weight(1f)
+                ) {
                     LazyColumn(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(paddingLarge),
-                        contentPadding = contentPadding,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = paddingLarge, end = paddingLarge, bottom = paddingLarge),
                         state = listState
                     ) {
-                        val data =
-                            if (searchText.isNotEmpty()) {
-                                categories.sortedByDescending { it.count }.filter {
-                                    removeEmojis(it.category).contains(
-                                        searchText,
-                                        ignoreCase = true
-                                    )
-                                }
-                            } else {
-                                categories.sortedByDescending { it.count }
+                        val data = latestCategories.sortedByDescending { it.count }.let { sorted ->
+                            if (latestSearchText.isEmpty()) sorted else sorted.filter {
+                                removeEmojis(it.category).contains(latestSearchText, ignoreCase = true)
                             }
-
+                        }
                         if (data.isNotEmpty()) {
-                            items(data.size) { index ->
-                                val categoryItem = data[index]
-                                ListItem(
-                                    headlineContent = {
-                                        Text(
-                                            removeEmojis(categoryItem.category),
-                                            style = MaterialTheme.typography.headlineSmall,
-                                        )
-                                    },
-                                    leadingContent = {
-                                        Text(
-                                            extractEmojis(categoryItem.category),
-                                            style = MaterialTheme.typography.headlineLarge
-                                        )
-                                    },
-                                    modifier = Modifier.clickable {
-                                        category = categoryItem
-                                        scope.launch { editCategorySheetState.show() }
+                            items(data, key = { "category-${it.id}" }, contentType = { "category" }) { item ->
+                                Column(Modifier.animateItem()) {
+                                    ListItem(
+                                        leadingContent = { Text(extractEmojis(item.category), style = MaterialTheme.typography.headlineLarge) },
+                                        trailingContent = {
+                                            Text(item.count.toString(), style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        },
+                                        modifier = Modifier.clickable {
+                                            category = item
+                                            scope.launch { editCategorySheetState.show() }
+                                        }
+                                    ) {
+                                        Text(removeEmojis(item.category), style = MaterialTheme.typography.titleMedium)
                                     }
-                                )
-                                if (index < data.size - 1) {
-                                    HorizontalDivider()
+                                    if (item.id != data.last().id) HorizontalDivider()
                                 }
                             }
                         } else {
-                            item {
+                            item(key = "empty") {
                                 Column(
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = paddingLarge),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                    verticalArrangement = Arrangement.spacedBy(paddingLarge)
                                 ) {
-                                    Icon(
-                                        Icons.Default.Warning,
-                                        contentDescription = stringResource(id = R.string.no_categories),
-                                        modifier = Modifier
-
-                                    )
-                                    Text(
-                                        text = stringResource(id = R.string.no_categories)
-                                    )
+                                    Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(if (latestCategories.isEmpty()) R.string.no_categories_yet else R.string.no_categories_results))
                                 }
                             }
                         }
-                        item { Spacer(modifier = Modifier.padding(bottom = 64.dp)) }
                     }
                 }
             }
-
-            AddCategorySheet(
-                categories,
-                bottomSheetState = addCategorySheetState,
-            )
-
-            category?.let {
-                EditCategorySheet(
-                    it,
+        }
+        ProvideScreenSnackbar(snackbarHostState) {
+            if (showAddCategory) {
+                AddCategorySheet(
                     categories,
-                    bottomSheetState = editCategorySheetState,
+                    bottomSheetState = addCategorySheetState,
+                    onDismiss = { showAddCategory = false },
                 )
             }
+            category?.let { EditCategorySheet(it, categories, bottomSheetState = editCategorySheetState) }
         }
-    }
 }

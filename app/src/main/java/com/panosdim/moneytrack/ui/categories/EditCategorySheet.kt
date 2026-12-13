@@ -1,6 +1,5 @@
 package com.panosdim.moneytrack.ui.categories
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -47,6 +45,7 @@ import com.panosdim.moneytrack.models.Category
 import com.panosdim.moneytrack.models.FieldState
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
+import com.panosdim.moneytrack.ui.LocalScreenSnackbar
 import com.panosdim.moneytrack.utils.removeEmojis
 import com.panosdim.moneytrack.viewmodels.CategoriesViewModel
 import kotlinx.coroutines.launch
@@ -59,7 +58,9 @@ fun EditCategorySheet(
     bottomSheetState: SheetState,
 ) {
     if (bottomSheetState.isVisible) {
-        val context = LocalContext.current
+        val snackbarHostState = LocalScreenSnackbar.current
+        val strDeleteToast = stringResource(R.string.delete_toast)
+        val strCategoryUpdated = stringResource(R.string.category_updated)
         val viewModel: CategoriesViewModel = viewModel()
         val categoryName = remember { FieldState(categoryItem.category) }
         val scope = rememberCoroutineScope()
@@ -92,10 +93,7 @@ fun EditCategorySheet(
                                         is Response.Success -> {
                                             isLoading = false
 
-                                            Toast.makeText(
-                                                context, R.string.delete_toast,
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(strDeleteToast) } }
 
                                             scope.launch {
                                                 bottomSheetState.hide()
@@ -103,12 +101,7 @@ fun EditCategorySheet(
                                         }
 
                                         is Response.Error -> {
-                                            Toast.makeText(
-                                                context,
-                                                it.errorMessage,
-                                                Toast.LENGTH_SHORT
-                                            )
-                                                .show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(it.errorMessage) } }
 
                                             isLoading = false
                                         }
@@ -157,11 +150,8 @@ fun EditCategorySheet(
         }
 
         fun isFormValid(): Boolean {
-            // Check if has something changed in category name
-            if (categoryName.value == categoryItem.category) {
-                return false
-            }
-            return !categoryName.hasError
+            // Check if it has something changed in category name
+            return categoryName.value != categoryItem.category && !categoryName.hasError
         }
 
         validateCategory()
@@ -247,10 +237,7 @@ fun EditCategorySheet(
                                         is Response.Success -> {
                                             isLoading = false
 
-                                            Toast.makeText(
-                                                context, R.string.category_updated,
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(strCategoryUpdated) } }
 
                                             scope.launch {
                                                 bottomSheetState.hide()
@@ -258,12 +245,7 @@ fun EditCategorySheet(
                                         }
 
                                         is Response.Error -> {
-                                            Toast.makeText(
-                                                context,
-                                                it.errorMessage,
-                                                Toast.LENGTH_SHORT
-                                            )
-                                                .show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(it.errorMessage) } }
 
                                             isLoading = false
                                         }

@@ -1,7 +1,6 @@
 package com.panosdim.moneytrack.ui.income
 
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.App
@@ -43,6 +41,7 @@ import com.panosdim.moneytrack.models.FieldState
 import com.panosdim.moneytrack.models.Income
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
+import com.panosdim.moneytrack.ui.LocalScreenSnackbar
 import com.panosdim.moneytrack.utils.toEpochMilli
 import com.panosdim.moneytrack.utils.toLocalDate
 import com.panosdim.moneytrack.viewmodels.IncomeViewModel
@@ -55,7 +54,9 @@ fun EditIncomeSheet(
     bottomSheetState: SheetState,
 ) {
     if (bottomSheetState.isVisible) {
-        val context = LocalContext.current
+        val snackbarHostState = LocalScreenSnackbar.current
+        val strDeleteIncomeToast = stringResource(R.string.delete_income_toast)
+        val strIncomeUpdated = stringResource(R.string.income_updated)
         val viewModel: IncomeViewModel = viewModel()
         val scope = rememberCoroutineScope()
         val openDeleteDialog = remember { mutableStateOf(false) }
@@ -94,10 +95,7 @@ fun EditIncomeSheet(
                                         is Response.Success -> {
                                             isLoading = false
 
-                                            Toast.makeText(
-                                                context, R.string.delete_income_toast,
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(strDeleteIncomeToast) } }
 
                                             scope.launch {
                                                 bottomSheetState.hide()
@@ -105,12 +103,7 @@ fun EditIncomeSheet(
                                         }
 
                                         is Response.Error -> {
-                                            Toast.makeText(
-                                                context,
-                                                it.errorMessage,
-                                                Toast.LENGTH_SHORT
-                                            )
-                                                .show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(it.errorMessage) } }
 
                                             isLoading = false
                                         }
@@ -184,9 +177,7 @@ fun EditIncomeSheet(
                     style = MaterialTheme.typography.headlineMedium
                 )
 
-                IncomeForm(datePickerState, incomeAmount, incomeComment) {
-                    validateAmount()
-                }
+                IncomeForm(datePickerState, incomeAmount, incomeComment, { validateAmount() })
 
                 if (isLoading) {
                     LinearProgressIndicator(
@@ -229,10 +220,7 @@ fun EditIncomeSheet(
                                                 is Response.Success -> {
                                                     isLoading = false
 
-                                                    Toast.makeText(
-                                                        context, R.string.income_updated,
-                                                        Toast.LENGTH_LONG
-                                                    ).show()
+                                                    snackbarHostState?.let { host -> scope.launch { host.showSnackbar(strIncomeUpdated) } }
 
                                                     scope.launch {
                                                         bottomSheetState.hide()
@@ -240,12 +228,7 @@ fun EditIncomeSheet(
                                                 }
 
                                                 is Response.Error -> {
-                                                    Toast.makeText(
-                                                        context,
-                                                        it.errorMessage,
-                                                        Toast.LENGTH_SHORT
-                                                    )
-                                                        .show()
+                                                    snackbarHostState?.let { host -> scope.launch { host.showSnackbar(it.errorMessage) } }
 
                                                     isLoading = false
                                                 }

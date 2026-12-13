@@ -14,6 +14,7 @@ import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,7 @@ import com.panosdim.moneytrack.utils.ExpenseSortField
 import com.panosdim.moneytrack.utils.SortDirection
 import com.panosdim.moneytrack.viewmodels.ExpensesSortViewModel
 import kotlinx.coroutines.launch
+import kotlin.enums.enumEntries
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,8 +49,8 @@ fun ExpensesSortSheet(
     val scope = rememberCoroutineScope()
     val expensesSortViewModel: ExpensesSortViewModel = viewModel()
 
-    val optionsField = enumValues<ExpenseSortField>().map { it.title }
-    val optionsDirection = enumValues<SortDirection>().map { it.title }
+    val optionsField = enumEntries<ExpenseSortField>().map { it.title }
+    val optionsDirection = enumEntries<SortDirection>().map { it.title }
 
     var expandedField by remember { mutableStateOf(false) }
     var expandedDirection by remember { mutableStateOf(false) }

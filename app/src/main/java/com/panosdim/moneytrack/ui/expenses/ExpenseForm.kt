@@ -2,52 +2,50 @@ package com.panosdim.moneytrack.ui.expenses
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.EuroSymbol
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.panosdim.moneytrack.R
 import com.panosdim.moneytrack.models.Category
 import com.panosdim.moneytrack.models.FieldState
 import com.panosdim.moneytrack.paddingLarge
 import com.panosdim.moneytrack.ui.OutlinedDatePicker
 import com.panosdim.moneytrack.utils.currencyRegex
-import com.panosdim.moneytrack.utils.toEpochMilli
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpenseForm(
     categories: List<Category>,
@@ -57,18 +55,25 @@ fun ExpenseForm(
     expenseCategory: FieldState<Category?>,
     validateAmount: () -> Unit,
     validateCategory: () -> Unit,
+    autofocusAmount: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
-    val skipPartiallyExpanded by remember { mutableStateOf(true) }
-    val categoriesSheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = skipPartiallyExpanded
+    val categoriesSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val hasAutofocused = remember { mutableStateOf(false) }
+    var categorySearch by remember { mutableStateOf("") }
+    val sortedCategories = categories.sortedByDescending { it.count }
 
-    LaunchedEffect(Unit) {
-        if (expenseCategory.value == null) {
+    LaunchedEffect(autofocusAmount) {
+        if (autofocusAmount && !hasAutofocused.value) {
+            hasAutofocused.value = true
             focusRequester.requestFocus()
+            keyboardController?.show()
         }
     }
 
@@ -79,39 +84,14 @@ fun ExpenseForm(
             .fillMaxWidth()
             .padding(bottom = paddingLarge)
     )
-    Row(
-        modifier = Modifier
-            .padding(bottom = paddingLarge)
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        AssistChip(
-            onClick = {
-                datePickerState.selectedDateMillis = LocalDate.now().toEpochMilli()
-            },
-            label = { Text(stringResource(id = R.string.today)) },
-        )
-        AssistChip(
-            onClick = {
-                datePickerState.selectedDateMillis = LocalDate.now().minusDays(1).toEpochMilli()
-            },
-            label = { Text(stringResource(id = R.string.yesterday)) },
-        )
-    }
-
     OutlinedTextField(
         value = expenseAmount.value,
         keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number,
+            keyboardType = KeyboardType.Decimal,
             imeAction = ImeAction.Done
         ),
         singleLine = true,
-        trailingIcon = {
-            Icon(
-                imageVector = Icons.Default.EuroSymbol,
-                contentDescription = "Euro Icon"
-            )
-        },
+        prefix = { Text("€") },
         isError = expenseAmount.hasError,
         supportingText = {
             if (expenseAmount.hasError) {
@@ -140,6 +120,7 @@ fun ExpenseForm(
             .fillMaxWidth()
             .onFocusChanged {
                 if (it.isFocused) {
+                    keyboardController?.hide()
                     scope.launch { categoriesSheetState.show() }
                     focusManager.clearFocus()
                 }
@@ -175,20 +156,30 @@ fun ExpenseForm(
                     .padding(start = paddingLarge, end = paddingLarge)
                     .navigationBarsPadding()
             ) {
+                OutlinedTextField(
+                    value = categorySearch,
+                    onValueChange = { categorySearch = it },
+                    label = { Text(stringResource(id = R.string.category_search)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 FlowRow(
                     Modifier
                         .fillMaxWidth()
+                        .heightIn(max = 400.dp)
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = paddingLarge),
                     horizontalArrangement = Arrangement.spacedBy(paddingLarge),
                 ) {
-                    categories.sortedByDescending { it.count }.forEach {
+                    sortedCategories.filter { it.category.contains(categorySearch, ignoreCase = true) }.forEach { category ->
                         AssistChip(
                             onClick = {
-                                expenseCategory.value = it
+                                expenseCategory.value = category
+                                validateCategory()
+                                categorySearch = ""
                                 scope.launch { categoriesSheetState.hide() }
                             },
-                            label = { Text(it.category) },
+                            label = { Text(category.category) },
                         )
                     }
                 }

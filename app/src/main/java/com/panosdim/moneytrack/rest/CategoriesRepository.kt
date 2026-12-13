@@ -33,6 +33,14 @@ import java.net.UnknownHostException
 object CategoriesRepository {
     private val categoriesDao: CategoryDao = db.categoryDao()
 
+    fun getAll(): Flow<List<Category>> = flow {
+        val categoryList = client.get("category") {
+            contentType(ContentType.Application.Json)
+        }.body<List<Category>>()
+        categoriesDao.deleteAndCreate(categoryList)
+        emit(categoryList)
+    }.flowOn(Dispatchers.IO)
+
     fun get(): Flow<Response<List<Category>>> {
         return channelFlow {
             send(Response.Loading)

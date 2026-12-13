@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DateRangePickerState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -32,7 +31,6 @@ import com.panosdim.moneytrack.R
 import com.panosdim.moneytrack.paddingLarge
 import com.panosdim.moneytrack.utils.showRangeDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OutlinedDateRangePicker(
     state: DateRangePickerState,
@@ -65,7 +63,7 @@ fun OutlinedDateRangePicker(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         IconButton(onClick = { openDatePickerDialog.value = false }) {
-                            Icon(Icons.Filled.Close, contentDescription = null)
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close))
                         }
                         TextButton(
                             onClick = {

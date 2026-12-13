@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.jetbrains.kotlin.android)
     alias(libs.plugins.google.gms.google.services)
     alias(libs.plugins.google.firebase.crashlytics)
     id 'kotlin-parcelize'
@@ -10,38 +9,40 @@ plugins {
 }
 
 android {
-    namespace 'com.panosdim.moneytrack'
-    compileSdk = 37
+    namespace = 'com.panosdim.moneytrack'
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
-        applicationId "com.panosdim.moneytrack"
-        minSdk 30
-        targetSdk 37
-        versionCode 54
-        versionName '9.1'
+        applicationId = "com.panosdim.moneytrack"
+        minSdk = 29
+        targetSdk = 37
+        versionCode = 55
+        versionName = '10.0'
 
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
-            useSupportLibrary true
+            useSupportLibrary = true
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled = false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlin {
-        jvmToolchain(17)
-    }
     buildFeatures {
-        buildConfig true
+        buildConfig = true
+        resValues = true
     }
     packagingOptions {
         resources {

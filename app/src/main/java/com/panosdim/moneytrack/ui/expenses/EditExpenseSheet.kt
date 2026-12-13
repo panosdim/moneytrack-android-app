@@ -1,6 +1,5 @@
 package com.panosdim.moneytrack.ui.expenses
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.App
@@ -43,6 +41,7 @@ import com.panosdim.moneytrack.models.Expense
 import com.panosdim.moneytrack.models.FieldState
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
+import com.panosdim.moneytrack.ui.LocalScreenSnackbar
 import com.panosdim.moneytrack.utils.toEpochMilli
 import com.panosdim.moneytrack.utils.toLocalDate
 import com.panosdim.moneytrack.viewmodels.ExpensesViewModel
@@ -56,7 +55,9 @@ fun EditExpenseSheet(
     bottomSheetState: SheetState,
 ) {
     if (bottomSheetState.isVisible) {
-        val context = LocalContext.current
+        val snackbarHostState = LocalScreenSnackbar.current
+        val strDeleteExpenseToast = stringResource(R.string.delete_expense_toast)
+        val strExpenseUpdated = stringResource(R.string.expense_updated)
         val viewModel: ExpensesViewModel = viewModel()
         val scope = rememberCoroutineScope()
         val openDeleteDialog = remember { mutableStateOf(false) }
@@ -96,10 +97,7 @@ fun EditExpenseSheet(
                                         is Response.Success -> {
                                             isLoading = false
 
-                                            Toast.makeText(
-                                                context, R.string.delete_expense_toast,
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(strDeleteExpenseToast) } }
 
                                             scope.launch {
                                                 bottomSheetState.hide()
@@ -107,12 +105,7 @@ fun EditExpenseSheet(
                                         }
 
                                         is Response.Error -> {
-                                            Toast.makeText(
-                                                context,
-                                                it.errorMessage,
-                                                Toast.LENGTH_SHORT
-                                            )
-                                                .show()
+                                            snackbarHostState?.let { host -> scope.launch { host.showSnackbar(it.errorMessage) } }
 
                                             isLoading = false
                                         }
@@ -251,10 +244,7 @@ fun EditExpenseSheet(
                                                     is Response.Success -> {
                                                         isLoading = false
 
-                                                        Toast.makeText(
-                                                            context, R.string.expense_updated,
-                                                            Toast.LENGTH_LONG
-                                                        ).show()
+                                                        snackbarHostState?.let { host -> scope.launch { host.showSnackbar(strExpenseUpdated) } }
 
                                                         scope.launch {
                                                             bottomSheetState.hide()
@@ -262,12 +252,7 @@ fun EditExpenseSheet(
                                                     }
 
                                                     is Response.Error -> {
-                                                        Toast.makeText(
-                                                            context,
-                                                            it.errorMessage,
-                                                            Toast.LENGTH_SHORT
-                                                        )
-                                                            .show()
+                                                        snackbarHostState?.let { host -> scope.launch { host.showSnackbar(it.errorMessage) } }
 
                                                         isLoading = false
                                                     }

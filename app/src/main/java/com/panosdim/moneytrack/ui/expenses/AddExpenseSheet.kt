@@ -1,6 +1,5 @@
 package com.panosdim.moneytrack.ui.expenses
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.App
@@ -39,6 +37,7 @@ import com.panosdim.moneytrack.models.Expense
 import com.panosdim.moneytrack.models.FieldState
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
+import com.panosdim.moneytrack.ui.LocalScreenSnackbar
 import com.panosdim.moneytrack.utils.toEpochMilli
 import com.panosdim.moneytrack.utils.toLocalDate
 import com.panosdim.moneytrack.viewmodels.ExpensesViewModel
@@ -47,9 +46,9 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddExpenseSheet(categories: List<Category>, bottomSheetState: SheetState) {
-    if (bottomSheetState.isVisible) {
-        val context = LocalContext.current
+fun AddExpenseSheet(categories: List<Category>, bottomSheetState: SheetState, onDismiss: () -> Unit) {
+    val snackbarHostState = LocalScreenSnackbar.current
+        val strExpenseAdded = stringResource(R.string.expense_added)
         val viewModel: ExpensesViewModel = viewModel()
         val scope = rememberCoroutineScope()
 
@@ -87,7 +86,7 @@ fun AddExpenseSheet(categories: List<Category>, bottomSheetState: SheetState) {
         validateCategory()
 
         ModalBottomSheet(
-            onDismissRequest = { scope.launch { bottomSheetState.hide() } },
+            onDismissRequest = onDismiss,
             sheetState = bottomSheetState,
         ) {
             Column(
@@ -109,7 +108,7 @@ fun AddExpenseSheet(categories: List<Category>, bottomSheetState: SheetState) {
                     expenseComment,
                     expenseCategory,
                     { validateAmount() },
-                    { validateCategory() }
+                    { validateCategory() },
                 )
 
                 if (isLoading) {
@@ -146,23 +145,13 @@ fun AddExpenseSheet(categories: List<Category>, bottomSheetState: SheetState) {
                                                     is Response.Success -> {
                                                         isLoading = false
 
-                                                        Toast.makeText(
-                                                            context, R.string.expense_added,
-                                                            Toast.LENGTH_LONG
-                                                        ).show()
+                                                        snackbarHostState?.let { host -> scope.launch { host.showSnackbar(strExpenseAdded) } }
 
-                                                        scope.launch {
-                                                            bottomSheetState.hide()
-                                                        }
+                                                        onDismiss()
                                                     }
 
                                                     is Response.Error -> {
-                                                        Toast.makeText(
-                                                            context,
-                                                            it.errorMessage,
-                                                            Toast.LENGTH_SHORT
-                                                        )
-                                                            .show()
+                                                        snackbarHostState?.let { host -> scope.launch { host.showSnackbar(it.errorMessage) } }
 
                                                         isLoading = false
                                                     }
@@ -188,5 +177,4 @@ fun AddExpenseSheet(categories: List<Category>, bottomSheetState: SheetState) {
                 }
             }
         }
-    }
 }

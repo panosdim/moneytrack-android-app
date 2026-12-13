@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.panosdim.moneytrack.models.Expense
 import com.panosdim.moneytrack.paddingLarge
-import com.panosdim.moneytrack.ui.theme.ExpenseColor
+import com.panosdim.moneytrack.ui.theme.moneyColors
 import com.panosdim.moneytrack.utils.formatDate
 import com.panosdim.moneytrack.utils.moneyFormat
 import kotlinx.coroutines.launch
@@ -58,15 +58,6 @@ fun ExpensesOnCategorySheet(
                 LazyColumn(state = listState) {
                     items(expenses) {
                         ListItem(
-                            headlineContent = {
-                                Text(
-                                    it.date.formatDate(
-                                        dateFormatter,
-                                        addTodayAndYesterdayInfo = false
-                                    ),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                )
-                            },
                             supportingContent = {
                                 if (it.comment.isNotBlank()) {
                                     Text(it.comment)
@@ -76,10 +67,18 @@ fun ExpensesOnCategorySheet(
                                 Text(
                                     text = moneyFormat(it.amount),
                                     style = MaterialTheme.typography.headlineSmall,
-                                    color = ExpenseColor
+                                    color = moneyColors.expense
                                 )
                             },
-                        )
+                        ) {
+                            Text(
+                                it.date.formatDate(
+                                    dateFormatter,
+                                    addTodayAndYesterdayInfo = false
+                                ),
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                        }
                         HorizontalDivider()
                     }
                 }

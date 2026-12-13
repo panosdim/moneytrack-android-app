@@ -3,7 +3,6 @@ package com.panosdim.moneytrack.activities
 import android.content.Intent
 import android.os.Bundle
 import android.util.Patterns
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,7 +33,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -40,14 +45,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -65,22 +67,20 @@ import kotlinx.coroutines.launch
 
 
 class LoginActivity : ComponentActivity() {
-    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val loginViewModel: LoginViewModel = viewModel()
             var email by remember { mutableStateOf("") }
-            var password by remember { mutableStateOf("") }
+            val passwordState = rememberTextFieldState()
+            val password = passwordState.text.toString()
+            val snackbarHostState = remember { SnackbarHostState() }
             var isLoading by remember {
                 mutableStateOf(false)
             }
 
             fun isEmailValid(): Boolean {
-                if (email.isEmpty()) {
-                    return false
-                }
-                return Patterns.EMAIL_ADDRESS.matcher(email).matches()
+                return email.isNotEmpty() && Patterns.EMAIL_ADDRESS.matcher(email).matches()
             }
 
             fun isPasswordValid(): Boolean {
@@ -113,12 +113,7 @@ class LoginActivity : ComponentActivity() {
                                 }
 
                                 is Response.Error -> {
-                                    Toast.makeText(
-                                        applicationContext,
-                                        response.errorMessage,
-                                        Toast.LENGTH_SHORT
-                                    )
-                                        .show()
+                                    snackbarHostState.showSnackbar(response.errorMessage)
 
                                     isLoading = false
                                 }
@@ -133,8 +128,9 @@ class LoginActivity : ComponentActivity() {
             }
 
             MoneyTrackTheme {
+                Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { contentPadding ->
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(contentPadding),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     Column(
@@ -213,12 +209,11 @@ class LoginActivity : ComponentActivity() {
                                     mutableStateOf(false)
                                 }
 
-                                OutlinedTextField(
+                                OutlinedSecureTextField(
                                     modifier = Modifier
                                         .padding(top = paddingLarge)
                                         .fillMaxWidth(),
-                                    value = password,
-                                    onValueChange = { password = it },
+                                    state = passwordState,
                                     label = {
                                         Text(stringResource(id = R.string.password))
                                     },
@@ -253,18 +248,17 @@ class LoginActivity : ComponentActivity() {
                                             )
                                         }
                                     },
-                                    singleLine = true,
-                                    visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                    textObfuscationMode = if (isPasswordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Password,
                                         imeAction = ImeAction.Done
                                     ),
-                                    keyboardActions = KeyboardActions(onDone = {
+                                    onKeyboardAction = KeyboardActionHandler {
                                         keyboardController?.hide()
                                         if (isFormValid() && !isLoading) {
                                             login()
                                         }
-                                    }),
+                                    },
                                     isError = !isPasswordValid(),
                                     supportingText = {
                                         if (!isPasswordValid()) {
@@ -301,6 +295,7 @@ class LoginActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
                 }
             }
         }
