@@ -25,6 +25,9 @@
     <string name="category_not_found">Error deleting category. Category not found.</string>
     <string name="category_delete_error">Error deleting category</string>
     <string name="category_name">Category Name</string>
+    <string name="choose_category_icon">Choose an emoji</string>
+    <string name="search_emoji">Search emoji by name</string>
+    <string name="no_emoji_results">No matching emoji</string>
     <string name="category_added">New category created successfully</string>
     <string name="create">Create</string>
     <string name="category_error_empty_name">Category Name cannot be empty</string>

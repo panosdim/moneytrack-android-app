@@ -5,8 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
@@ -19,10 +22,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +32,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.panosdim.moneytrack.R
@@ -48,7 +52,6 @@ fun HeaderBar(
     onFilter: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val searchBarState = rememberSearchBarState()
     val textFieldState = rememberTextFieldState(query)
     val currentQuery by rememberUpdatedState(query)
     val currentOnQueryChange by rememberUpdatedState(onQueryChange)
@@ -63,72 +66,65 @@ fun HeaderBar(
     }
 
     val shape = RoundedCornerShape(16.dp)
-    SearchBar(
-        state = searchBarState,
+    TextField(
+        state = textFieldState,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = paddingExtraLarge)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
         shape = shape,
-        colors = SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        inputField = {
-            SearchBarDefaults.InputField(
-                textFieldState = textFieldState,
-                searchBarState = searchBarState,
-                placeholder = {
-                    Text(
-                        text = stringResource(id = R.string.comment_search),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                leadingIcon = {
-                    if (query.isNotEmpty()) {
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        placeholder = {
+            Text(
+                text = stringResource(R.string.comment_search),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingIcon = {
+            if (query.isNotEmpty()) {
+                Icon(
+                    Icons.Default.Clear,
+                    contentDescription = stringResource(R.string.clear),
+                    modifier = Modifier.clickable { onQueryChange("") },
+                )
+            } else {
+                Icon(Icons.Default.Search, contentDescription = null)
+            }
+        },
+        trailingIcon = {
+            Row {
+                if (showBackToTop) {
+                    IconButton(
+                        onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                        modifier = Modifier.widthIn(max = 40.dp),
+                    ) {
                         Icon(
-                            Icons.Default.Clear,
-                            contentDescription = stringResource(R.string.clear),
-                            modifier = Modifier.clickable {
-                                onQueryChange("")
-                            })
-                    } else {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = null
+                            Icons.Default.ArrowUpward,
+                            contentDescription = stringResource(R.string.back_to_top),
                         )
                     }
-                },
-                trailingIcon = {
-                    Row {
-                        if (showBackToTop) {
-                            IconButton(onClick = { scope.launch { listState.animateScrollToItem(0) } }) {
-                                Icon(
-                                    Icons.Default.ArrowUpward,
-                                    contentDescription = stringResource(R.string.back_to_top)
-                                )
-                            }
-                        }
-                        IconButton(onClick = { onSort() }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = stringResource(R.string.sort)
-                            )
-                        }
-                        IconButton(
-                            onClick = { onFilter() },
-                        ) {
-                            Icon(
-                                imageVector = if (isFilterSet) {
-                                    Icons.Default.FilterAlt
-                                } else {
-                                    Icons.Default.FilterAltOff
-                                },
-                                contentDescription = stringResource(R.string.filter)
-                            )
-                        }
-                    }
-                },
-                onSearch = {}
-            )
-        }
+                }
+                IconButton(onClick = onSort, modifier = Modifier.widthIn(max = 40.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                        contentDescription = stringResource(R.string.sort),
+                    )
+                }
+                IconButton(onClick = onFilter, modifier = Modifier.widthIn(max = 40.dp)) {
+                    Icon(
+                        imageVector = if (isFilterSet) Icons.Default.FilterAlt else Icons.Default.FilterAltOff,
+                        contentDescription = stringResource(R.string.filter),
+                    )
+                }
+            }
+        },
     )
 }

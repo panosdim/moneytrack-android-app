@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.App
 import com.panosdim.moneytrack.R
@@ -45,7 +47,8 @@ import com.panosdim.moneytrack.models.FieldState
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
 import com.panosdim.moneytrack.ui.LocalScreenSnackbar
-import com.panosdim.moneytrack.utils.removeEmojis
+import com.panosdim.moneytrack.utils.CategoryLabel
+import com.panosdim.moneytrack.utils.categoryDisplayName
 import com.panosdim.moneytrack.viewmodels.CategoriesViewModel
 import kotlinx.coroutines.launch
 
@@ -56,6 +59,7 @@ fun AddCategorySheet(categories: List<Category>, bottomSheetState: SheetState, o
         val strCategoryAdded = stringResource(R.string.category_added)
         val viewModel: CategoriesViewModel = viewModel()
         val categoryName = remember { FieldState("") }
+        var categoryIcon by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
         val focusRequester = remember { FocusRequester() }
 
@@ -72,12 +76,12 @@ fun AddCategorySheet(categories: List<Category>, bottomSheetState: SheetState, o
         fun validateCategory() {
             categoryName.removeError()
 
-            if (categoryName.value.isEmpty()) {
+            if (categoryName.value.isBlank()) {
                 categoryName.setError(App.instance.getString(R.string.category_error_empty_name))
             } else {
                 // Check if existing category has the same name
                 if (categories.find {
-                        removeEmojis(it.category).equals(categoryName.value, ignoreCase = true)
+                        categoryDisplayName(it.category).equals(categoryName.value.trim(), ignoreCase = true)
                     } != null) {
                     categoryName.setError(
                         App.instance.getString(R.string.category_error_already_exist)
@@ -108,34 +112,41 @@ fun AddCategorySheet(categories: List<Category>, bottomSheetState: SheetState, o
                     style = MaterialTheme.typography.headlineMedium
                 )
 
-                OutlinedTextField(
-                    value = categoryName.value,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text,
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Done
-                    ),
-                    singleLine = true,
-                    isError = categoryName.hasError,
-                    supportingText = {
-                        if (categoryName.hasError) {
-                            Text(
-                                modifier = Modifier.fillMaxWidth(),
-                                text = categoryName.errorMessage,
-                                textAlign = TextAlign.End,
-                            )
-                        }
-                    },
-                    onValueChange = {
-                        categoryName.value = it
-                        validateCategory()
-                    },
-                    label = { Text(stringResource(id = R.string.category_name)) },
-                    modifier = Modifier
-                        .padding(bottom = paddingLarge)
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CategoryIconPicker(categoryIcon) { categoryIcon = it }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = categoryName.value,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text,
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Done
+                        ),
+                        singleLine = true,
+                        isError = categoryName.hasError,
+                        supportingText = {
+                            if (categoryName.hasError) {
+                                Text(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    text = categoryName.errorMessage,
+                                    textAlign = TextAlign.End,
+                                )
+                            }
+                        },
+                        onValueChange = {
+                            categoryName.value = it
+                            validateCategory()
+                        },
+                        label = { Text(stringResource(id = R.string.category_name)) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(focusRequester)
+                    )
+                }
+                Spacer(Modifier.size(paddingLarge))
 
                 if (isLoading) {
                     LinearProgressIndicator(
@@ -155,7 +166,7 @@ fun AddCategorySheet(categories: List<Category>, bottomSheetState: SheetState, o
                         onClick = {
                             val newCategory = Category(
                                 null,
-                                categoryName.value,
+                                CategoryLabel(categoryIcon, categoryName.value).toStoredString(),
                                 0
                             )
 

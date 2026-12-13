@@ -20,8 +20,8 @@ android {
         applicationId = "com.panosdim.moneytrack"
         minSdk = 29
         targetSdk = 37
-        versionCode = 56
-        versionName = '10.1'
+        versionCode = 57
+        versionName = '10.2'
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -78,6 +78,7 @@ dependencies {
     implementation libs.compose.material
     implementation libs.compose.material.icons
     implementation libs.compose.material3
+    implementation libs.androidx.emoji.picker
 
     //Firebase
     implementation platform(libs.firebase.bom)

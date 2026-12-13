@@ -64,9 +64,9 @@ import com.panosdim.moneytrack.rest.client
 import com.panosdim.moneytrack.ui.FetchErrorSnackbar
 import com.panosdim.moneytrack.ui.ProvideScreenSnackbar
 import com.panosdim.moneytrack.utils.DisposableEffectWithLifecycle
-import com.panosdim.moneytrack.utils.extractEmojis
+import com.panosdim.moneytrack.utils.categoryDisplayIcon
+import com.panosdim.moneytrack.utils.categoryDisplayName
 import com.panosdim.moneytrack.utils.isJWTExpired
-import com.panosdim.moneytrack.utils.removeEmojis
 import com.panosdim.moneytrack.viewmodels.CategoriesViewModel
 import io.ktor.client.call.body
 import io.ktor.client.request.post
@@ -231,14 +231,14 @@ fun CategoriesScreen() {
                     ) {
                         val data = latestCategories.sortedByDescending { it.count }.let { sorted ->
                             if (latestSearchText.isEmpty()) sorted else sorted.filter {
-                                removeEmojis(it.category).contains(latestSearchText, ignoreCase = true)
+                                categoryDisplayName(it.category).contains(latestSearchText, ignoreCase = true)
                             }
                         }
                         if (data.isNotEmpty()) {
                             items(data, key = { "category-${it.id}" }, contentType = { "category" }) { item ->
                                 Column(Modifier.animateItem()) {
                                     ListItem(
-                                        leadingContent = { Text(extractEmojis(item.category), style = MaterialTheme.typography.headlineLarge) },
+                                        leadingContent = { Text(categoryDisplayIcon(item.category), style = MaterialTheme.typography.headlineLarge) },
                                         trailingContent = {
                                             Text(item.count.toString(), style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -248,7 +248,7 @@ fun CategoriesScreen() {
                                             scope.launch { editCategorySheetState.show() }
                                         }
                                     ) {
-                                        Text(removeEmojis(item.category), style = MaterialTheme.typography.titleMedium)
+                                        Text(categoryDisplayName(item.category), style = MaterialTheme.typography.titleMedium)
                                     }
                                     if (item.id != data.last().id) HorizontalDivider()
                                 }

@@ -70,10 +70,10 @@ import com.panosdim.moneytrack.prefs
 import com.panosdim.moneytrack.rest.client
 import com.panosdim.moneytrack.ui.theme.moneyColors
 import com.panosdim.moneytrack.utils.DisposableEffectWithLifecycle
-import com.panosdim.moneytrack.utils.extractEmojis
+import com.panosdim.moneytrack.utils.categoryDisplayIcon
+import com.panosdim.moneytrack.utils.categoryDisplayName
 import com.panosdim.moneytrack.utils.isJWTExpired
 import com.panosdim.moneytrack.utils.moneyFormat
-import com.panosdim.moneytrack.utils.removeEmojis
 import com.panosdim.moneytrack.viewmodels.CategoriesViewModel
 import com.panosdim.moneytrack.viewmodels.ExpensesViewModel
 import com.panosdim.moneytrack.viewmodels.IncomeViewModel
@@ -467,7 +467,7 @@ fun DashboardScreen() {
                     ListItem(
                         leadingContent = {
                             Text(
-                                extractEmojis(category.category),
+                                categoryDisplayIcon(category.category),
                                 style = MaterialTheme.typography.headlineLarge
                             )
                         },
@@ -490,7 +490,7 @@ fun DashboardScreen() {
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(paddingSmall)) {
                             Text(
-                                removeEmojis(category.category),
+                                categoryDisplayName(category.category),
                                 color = moneyColors.category
                             )
                             LinearProgressIndicator(

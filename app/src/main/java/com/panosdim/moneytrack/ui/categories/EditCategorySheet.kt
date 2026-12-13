@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.App
 import com.panosdim.moneytrack.R
@@ -46,7 +48,9 @@ import com.panosdim.moneytrack.models.FieldState
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
 import com.panosdim.moneytrack.ui.LocalScreenSnackbar
-import com.panosdim.moneytrack.utils.removeEmojis
+import com.panosdim.moneytrack.utils.CategoryLabel
+import com.panosdim.moneytrack.utils.categoryDisplayName
+import com.panosdim.moneytrack.utils.parseCategoryLabel
 import com.panosdim.moneytrack.viewmodels.CategoriesViewModel
 import kotlinx.coroutines.launch
 
@@ -62,7 +66,9 @@ fun EditCategorySheet(
         val strDeleteToast = stringResource(R.string.delete_toast)
         val strCategoryUpdated = stringResource(R.string.category_updated)
         val viewModel: CategoriesViewModel = viewModel()
-        val categoryName = remember { FieldState(categoryItem.category) }
+        val original = remember(categoryItem.id, categoryItem.category) { parseCategoryLabel(categoryItem.category) }
+        val categoryName = remember(categoryItem.id, categoryItem.category) { FieldState(original.name) }
+        var categoryIcon by remember(categoryItem.id, categoryItem.category) { mutableStateOf(original.icon) }
         val scope = rememberCoroutineScope()
         val openDeleteDialog = remember { mutableStateOf(false) }
         var isLoading by remember {
@@ -130,28 +136,19 @@ fun EditCategorySheet(
         }
 
         fun validateCategory() {
-            if (categoryName.value != categoryItem.category) {
-                categoryName.removeError()
-
-                if (categoryName.value.isEmpty()) {
-                    categoryName.setError(App.instance.getString(R.string.category_error_empty_name))
-                } else {
-
-                    // Check if existing category has the same name
-                    if (categories.find {
-                            removeEmojis(it.category).equals(categoryName.value, ignoreCase = true)
-                        } != null) {
-                        categoryName.setError(
-                            App.instance.getString(R.string.category_error_already_exist)
-                        )
-                    }
-                }
+            categoryName.removeError()
+            if (categoryName.value.isBlank()) {
+                categoryName.setError(App.instance.getString(R.string.category_error_empty_name))
+            } else if (categories.any {
+                    it.id != categoryItem.id && categoryDisplayName(it.category)
+                        .equals(categoryName.value.trim(), ignoreCase = true)
+                }) {
+                categoryName.setError(App.instance.getString(R.string.category_error_already_exist))
             }
         }
 
         fun isFormValid(): Boolean {
-            // Check if it has something changed in category name
-            return categoryName.value != categoryItem.category && !categoryName.hasError
+            return CategoryLabel(categoryIcon, categoryName.value).toStoredString() != categoryItem.category && !categoryName.hasError
         }
 
         validateCategory()
@@ -173,33 +170,39 @@ fun EditCategorySheet(
                     ),
                     style = MaterialTheme.typography.headlineMedium
                 )
-                OutlinedTextField(
-                    value = categoryName.value,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text,
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Done
-                    ),
-                    singleLine = true,
-                    isError = categoryName.hasError,
-                    supportingText = {
-                        if (categoryName.hasError) {
-                            Text(
-                                modifier = Modifier.fillMaxWidth(),
-                                text = categoryName.errorMessage,
-                                textAlign = TextAlign.End,
-                            )
-                        }
-                    },
-                    onValueChange = {
-                        categoryName.value = it
-                        validateCategory()
-                    },
-                    label = { Text(stringResource(id = R.string.category_name)) },
-                    modifier = Modifier
-                        .padding(bottom = paddingLarge)
-                        .fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CategoryIconPicker(categoryIcon) { categoryIcon = it }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = categoryName.value,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text,
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Done
+                        ),
+                        singleLine = true,
+                        isError = categoryName.hasError,
+                        supportingText = {
+                            if (categoryName.hasError) {
+                                Text(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    text = categoryName.errorMessage,
+                                    textAlign = TextAlign.End,
+                                )
+                            }
+                        },
+                        onValueChange = {
+                            categoryName.value = it
+                            validateCategory()
+                        },
+                        label = { Text(stringResource(id = R.string.category_name)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.size(paddingLarge))
 
                 if (isLoading) {
                     LinearProgressIndicator(
@@ -229,10 +232,12 @@ fun EditCategorySheet(
                     Button(
                         enabled = isFormValid(),
                         onClick = {
-                            categoryItem.category = categoryName.value
+                            val updatedCategory = categoryItem.copy(
+                                category = CategoryLabel(categoryIcon, categoryName.value).toStoredString()
+                            )
 
                             scope.launch {
-                                viewModel.updateCategory(categoryItem).collect {
+                                viewModel.updateCategory(updatedCategory).collect {
                                     when (it) {
                                         is Response.Success -> {
                                             isLoading = false

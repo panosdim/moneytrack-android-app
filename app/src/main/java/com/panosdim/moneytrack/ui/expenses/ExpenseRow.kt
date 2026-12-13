@@ -19,9 +19,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.panosdim.moneytrack.models.Expense
 import com.panosdim.moneytrack.ui.theme.moneyColors
-import com.panosdim.moneytrack.utils.extractEmojis
+import com.panosdim.moneytrack.utils.categoryDisplayIcon
+import com.panosdim.moneytrack.utils.categoryDisplayName
 import com.panosdim.moneytrack.utils.moneyFormat
-import com.panosdim.moneytrack.utils.removeEmojis
 import com.panosdim.moneytrack.utils.toLocalDate
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -45,7 +45,7 @@ fun CategoryAvatar(categoryName: String, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = extractEmojis(categoryName),
+            text = categoryDisplayIcon(categoryName),
             style = MaterialTheme.typography.headlineSmall,
         )
     }
@@ -59,7 +59,7 @@ fun ExpenseRow(
     modifier: Modifier = Modifier,
     showDate: Boolean = false,
 ) {
-    val title = removeEmojis(categoryName)
+    val title = categoryDisplayName(categoryName)
     val subtitle = buildList {
         if (expense.comment.isNotBlank()) add(expense.comment)
         if (showDate) add(expense.date.toLocalDate().format(DateTimeFormatter.ofPattern("d MMM yyyy")))
