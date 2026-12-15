@@ -20,8 +20,8 @@ android {
         applicationId = "com.panosdim.moneytrack"
         minSdk = 29
         targetSdk = 37
-        versionCode = 58
-        versionName = '10.3'
+        versionCode = 59
+        versionName = '10.4'
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

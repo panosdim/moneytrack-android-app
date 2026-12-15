@@ -53,31 +53,22 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.R
 import com.panosdim.moneytrack.models.Category
 import com.panosdim.moneytrack.models.Expense
-import com.panosdim.moneytrack.models.LoginResponse
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingExtraLarge
 import com.panosdim.moneytrack.paddingLarge
 import androidx.compose.ui.unit.dp
-import com.panosdim.moneytrack.prefs
-import com.panosdim.moneytrack.rest.client
 import com.panosdim.moneytrack.ui.FetchErrorSnackbar
 import com.panosdim.moneytrack.ui.ProvideScreenSnackbar
 import com.panosdim.moneytrack.ui.HeaderBar
-import com.panosdim.moneytrack.utils.DisposableEffectWithLifecycle
 import com.panosdim.moneytrack.utils.ExpenseSortField
 import com.panosdim.moneytrack.utils.SortDirection
 import com.panosdim.moneytrack.utils.filter
-import com.panosdim.moneytrack.utils.isJWTExpired
 import com.panosdim.moneytrack.utils.moneyFormat
 import com.panosdim.moneytrack.utils.sort
 import com.panosdim.moneytrack.viewmodels.CategoriesViewModel
 import com.panosdim.moneytrack.viewmodels.ExpensesFilterViewModel
 import com.panosdim.moneytrack.viewmodels.ExpensesSortViewModel
 import com.panosdim.moneytrack.viewmodels.ExpensesViewModel
-import io.ktor.client.call.body
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.contentType
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -123,8 +114,7 @@ fun ExpensesScreen() {
 
     var isLoadingExpenses by remember { mutableStateOf(false) }
     var isLoadingCategories by remember { mutableStateOf(false) }
-    var isJWTExpired by remember { mutableStateOf(false) }
-    val isLoading by remember { derivedStateOf { isLoadingExpenses || isLoadingCategories || isJWTExpired } }
+    val isLoading by remember { derivedStateOf { isLoadingExpenses || isLoadingCategories } }
     var expenses by remember { mutableStateOf(emptyList<Expense>()) }
     var categories by remember { mutableStateOf(emptyList<Category>()) }
     var expense: Expense? by remember { mutableStateOf(null) }
@@ -134,23 +124,6 @@ fun ExpensesScreen() {
     val strCategoriesRetrieveError = stringResource(R.string.categories_retrieve_error)
     val strRetry = stringResource(R.string.retry)
     var isRefreshing by remember { mutableStateOf(false) }
-
-    DisposableEffectWithLifecycle(onResume = {
-        if (isJWTExpired()) {
-            isJWTExpired = true
-            scope.launch {
-                kotlin.runCatching {
-                    client.post("login") {
-                        contentType(io.ktor.http.ContentType.Application.Json)
-                        setBody(com.panosdim.moneytrack.models.LoginRequest())
-                    }.body<LoginResponse>()
-                }.onSuccess {
-                    prefs.token = it.token
-                    isJWTExpired = false
-                }
-            }
-        }
-    })
 
     val expensesResponse = expensesViewModel.expenses.collectAsStateWithLifecycle(initialValue = Response.Loading)
     val categoriesResponse = categoriesViewModel.categories.collectAsStateWithLifecycle(initialValue = Response.Loading)
@@ -170,27 +143,25 @@ fun ExpensesScreen() {
     }
     FetchErrorSnackbar(expensesResponse.value, snackbarHostState, ::refreshExpenses)
     FetchErrorSnackbar(categoriesResponse.value, snackbarHostState, ::refreshCategories)
-    if (!isJWTExpired) {
-        when (expensesResponse.value) {
-            is Response.Success -> {
-                isLoadingExpenses = false
-                expenses = (expensesResponse.value as Response.Success<List<Expense>>).data
-            }
-            is Response.Error -> {
-                isLoadingExpenses = false
-            }
-            is Response.Loading -> isLoadingExpenses = true
+    when (expensesResponse.value) {
+        is Response.Success -> {
+            isLoadingExpenses = false
+            expenses = (expensesResponse.value as Response.Success<List<Expense>>).data
         }
-        when (categoriesResponse.value) {
-            is Response.Success -> {
-                isLoadingCategories = false
-                categories = (categoriesResponse.value as Response.Success<List<Category>>).data
-            }
-            is Response.Error -> {
-                isLoadingCategories = false
-            }
-            is Response.Loading -> isLoadingCategories = true
+        is Response.Error -> {
+            isLoadingExpenses = false
         }
+        is Response.Loading -> isLoadingExpenses = true
+    }
+    when (categoriesResponse.value) {
+        is Response.Success -> {
+            isLoadingCategories = false
+            categories = (categoriesResponse.value as Response.Success<List<Category>>).data
+        }
+        is Response.Error -> {
+            isLoadingCategories = false
+        }
+        is Response.Loading -> isLoadingCategories = true
     }
 
     val deleteMessage = stringResource(R.string.expense_pending_delete)
@@ -206,7 +177,7 @@ fun ExpensesScreen() {
         pendingDeletes.add(id)
         scope.launch {
             val result = snackbarHostState.showSnackbar(deleteMessage, undoLabel, duration = SnackbarDuration.Short)
-            if (result != SnackbarResult.ActionPerformed && !isJWTExpired()) {
+            if (result != SnackbarResult.ActionPerformed) {
                 expensesViewModel.removeExpense(item).collect { response ->
                     if (response is Response.Error) snackbarHostState.showSnackbar(response.errorMessage)
                 }

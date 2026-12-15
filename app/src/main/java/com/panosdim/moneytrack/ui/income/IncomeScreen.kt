@@ -52,29 +52,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.R
 import com.panosdim.moneytrack.models.Income
-import com.panosdim.moneytrack.models.LoginResponse
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
-import com.panosdim.moneytrack.prefs
-import com.panosdim.moneytrack.rest.client
 import com.panosdim.moneytrack.ui.FetchErrorSnackbar
 import com.panosdim.moneytrack.ui.ProvideScreenSnackbar
 import com.panosdim.moneytrack.ui.HeaderBar
-import com.panosdim.moneytrack.utils.DisposableEffectWithLifecycle
 import com.panosdim.moneytrack.utils.IncomeSortField
 import com.panosdim.moneytrack.utils.SortDirection
 import com.panosdim.moneytrack.utils.filter
 import com.panosdim.moneytrack.utils.formatDate
-import com.panosdim.moneytrack.utils.isJWTExpired
 import com.panosdim.moneytrack.utils.moneyFormat
 import com.panosdim.moneytrack.utils.sort
 import com.panosdim.moneytrack.viewmodels.IncomeFilterViewModel
 import com.panosdim.moneytrack.viewmodels.IncomeSortViewModel
 import com.panosdim.moneytrack.viewmodels.IncomeViewModel
-import io.ktor.client.call.body
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.contentType
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -119,30 +110,12 @@ fun IncomeScreen() {
     val commentFilter = incomeFilterViewModel.filterComment.collectAsStateWithLifecycle(initialValue = "")
     val isFilterSet by remember { derivedStateOf { dateFilter.value != null } }
     var isLoadingIncome by remember { mutableStateOf(false) }
-    var isJWTExpired by remember { mutableStateOf(false) }
-    val isLoading by remember { derivedStateOf { isLoadingIncome || isJWTExpired } }
+    val isLoading by remember { derivedStateOf { isLoadingIncome } }
     var incomeList by remember { mutableStateOf(emptyList<Income>()) }
     var income: Income? by remember { mutableStateOf(null) }
     val pendingDeletes = remember { mutableStateListOf<Int>() }
     val snackbarHostState = remember { SnackbarHostState() }
     var isRefreshing by remember { mutableStateOf(false) }
-
-    DisposableEffectWithLifecycle(onResume = {
-        if (isJWTExpired()) {
-            isJWTExpired = true
-            scope.launch {
-                kotlin.runCatching {
-                    client.post("login") {
-                        contentType(io.ktor.http.ContentType.Application.Json)
-                        setBody(com.panosdim.moneytrack.models.LoginRequest())
-                    }.body<LoginResponse>()
-                }.onSuccess {
-                    prefs.token = it.token
-                    isJWTExpired = false
-                }
-            }
-        }
-    })
 
     val incomeResponse = incomeViewModel.income.collectAsStateWithLifecycle(initialValue = Response.Loading)
     fun retryFetch() {
@@ -153,17 +126,15 @@ fun IncomeScreen() {
         }
     }
     FetchErrorSnackbar(incomeResponse.value, snackbarHostState, ::retryFetch)
-    if (!isJWTExpired) {
-        when (incomeResponse.value) {
-            is Response.Success -> {
-                isLoadingIncome = false
-                incomeList = (incomeResponse.value as Response.Success<List<Income>>).data
-            }
-            is Response.Error -> {
-                isLoadingIncome = false
-            }
-            is Response.Loading -> isLoadingIncome = true
+    when (incomeResponse.value) {
+        is Response.Success -> {
+            isLoadingIncome = false
+            incomeList = (incomeResponse.value as Response.Success<List<Income>>).data
         }
+        is Response.Error -> {
+            isLoadingIncome = false
+        }
+        is Response.Loading -> isLoadingIncome = true
     }
 
     val deleteMessage = stringResource(R.string.income_pending_delete)
@@ -177,7 +148,7 @@ fun IncomeScreen() {
         pendingDeletes.add(id)
         scope.launch {
             val result = snackbarHostState.showSnackbar(deleteMessage, undoLabel, duration = SnackbarDuration.Short)
-            if (result != SnackbarResult.ActionPerformed && !isJWTExpired()) {
+            if (result != SnackbarResult.ActionPerformed) {
                 incomeViewModel.removeIncome(item).collect { response ->
                     if (response is Response.Error) snackbarHostState.showSnackbar(response.errorMessage)
                 }

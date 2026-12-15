@@ -60,6 +60,7 @@ import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingExtraLarge
 import com.panosdim.moneytrack.paddingLarge
 import com.panosdim.moneytrack.prefs
+import com.panosdim.moneytrack.rest.clearCachedAuthToken
 import com.panosdim.moneytrack.ui.AppLogo
 import com.panosdim.moneytrack.ui.theme.MoneyTrackTheme
 import com.panosdim.moneytrack.viewmodels.LoginViewModel
@@ -101,6 +102,7 @@ class LoginActivity : ComponentActivity() {
                                     prefs.email = email
                                     prefs.password = password
                                     prefs.token = response.data.token
+                                    clearCachedAuthToken()
 
                                     val intent =
                                         Intent(this@LoginActivity, MainActivity::class.java)

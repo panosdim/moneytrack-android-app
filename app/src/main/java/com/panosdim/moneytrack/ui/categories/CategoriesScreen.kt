@@ -55,24 +55,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.panosdim.moneytrack.R
 import com.panosdim.moneytrack.models.Category
-import com.panosdim.moneytrack.models.LoginRequest
-import com.panosdim.moneytrack.models.LoginResponse
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
-import com.panosdim.moneytrack.prefs
-import com.panosdim.moneytrack.rest.client
 import com.panosdim.moneytrack.ui.FetchErrorSnackbar
 import com.panosdim.moneytrack.ui.ProvideScreenSnackbar
-import com.panosdim.moneytrack.utils.DisposableEffectWithLifecycle
 import com.panosdim.moneytrack.utils.categoryDisplayIcon
 import com.panosdim.moneytrack.utils.categoryDisplayName
-import com.panosdim.moneytrack.utils.isJWTExpired
 import com.panosdim.moneytrack.viewmodels.CategoriesViewModel
-import io.ktor.client.call.body
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -105,8 +94,7 @@ fun CategoriesScreen() {
     val editCategorySheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var showAddCategory by remember { mutableStateOf(false) }
     var isLoadingCategories by remember { mutableStateOf(false) }
-    var isJWTExpired by remember { mutableStateOf(false) }
-    val isLoading by remember { derivedStateOf { isLoadingCategories || isJWTExpired } }
+    val isLoading by remember { derivedStateOf { isLoadingCategories } }
     var searchText by rememberSaveable { mutableStateOf("") }
     val searchBarState = rememberSearchBarState()
     val searchFieldState = rememberTextFieldState(searchText)
@@ -123,23 +111,6 @@ fun CategoriesScreen() {
     val latestCategories by rememberUpdatedState(categories)
     val latestSearchText by rememberUpdatedState(searchText)
 
-    DisposableEffectWithLifecycle(onResume = {
-        if (isJWTExpired()) {
-            isJWTExpired = true
-            scope.launch {
-                kotlin.runCatching {
-                    client.post("login") {
-                        contentType(ContentType.Application.Json)
-                        setBody(LoginRequest())
-                    }.body<LoginResponse>()
-                }.onSuccess {
-                    prefs.token = it.token
-                    isJWTExpired = false
-                }
-            }
-        }
-    })
-
     val categoriesResponse = categoriesViewModel.categories.collectAsStateWithLifecycle(initialValue = Response.Loading)
     fun retryFetch() {
         scope.launch {
@@ -149,17 +120,15 @@ fun CategoriesScreen() {
         }
     }
     FetchErrorSnackbar(categoriesResponse.value, snackbarHostState, ::retryFetch)
-    if (!isJWTExpired) {
-        when (categoriesResponse.value) {
-            is Response.Success -> {
-                isLoadingCategories = false
-                categories = (categoriesResponse.value as Response.Success<List<Category>>).data
-            }
-            is Response.Error -> {
-                isLoadingCategories = false
-            }
-            is Response.Loading -> isLoadingCategories = true
+    when (categoriesResponse.value) {
+        is Response.Success -> {
+            isLoadingCategories = false
+            categories = (categoriesResponse.value as Response.Success<List<Category>>).data
         }
+        is Response.Error -> {
+            isLoadingCategories = false
+        }
+        is Response.Loading -> isLoadingCategories = true
     }
 
     fun refresh() {

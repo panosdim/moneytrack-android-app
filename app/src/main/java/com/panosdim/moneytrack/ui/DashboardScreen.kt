@@ -61,27 +61,16 @@ import com.panosdim.moneytrack.R
 import com.panosdim.moneytrack.models.Category
 import com.panosdim.moneytrack.models.Expense
 import com.panosdim.moneytrack.models.Income
-import com.panosdim.moneytrack.models.LoginRequest
-import com.panosdim.moneytrack.models.LoginResponse
 import com.panosdim.moneytrack.models.Response
 import com.panosdim.moneytrack.paddingLarge
 import com.panosdim.moneytrack.paddingSmall
-import com.panosdim.moneytrack.prefs
-import com.panosdim.moneytrack.rest.client
 import com.panosdim.moneytrack.ui.theme.moneyColors
-import com.panosdim.moneytrack.utils.DisposableEffectWithLifecycle
 import com.panosdim.moneytrack.utils.categoryDisplayIcon
 import com.panosdim.moneytrack.utils.categoryDisplayName
-import com.panosdim.moneytrack.utils.isJWTExpired
 import com.panosdim.moneytrack.utils.moneyFormat
 import com.panosdim.moneytrack.viewmodels.CategoriesViewModel
 import com.panosdim.moneytrack.viewmodels.ExpensesViewModel
 import com.panosdim.moneytrack.viewmodels.IncomeViewModel
-import io.ktor.client.call.body
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -134,36 +123,13 @@ fun DashboardScreen() {
         mutableStateOf(false)
     }
 
-    var isJWTExpired by remember {
-        mutableStateOf(false)
-    }
-
     val isLoading by remember {
-        derivedStateOf { isLoadingExpenses || isLoadingCategories || isLoadingIncome || isJWTExpired }
+        derivedStateOf { isLoadingExpenses || isLoadingCategories || isLoadingIncome }
     }
 
     var income by remember { mutableStateOf(emptyList<Income>()) }
     var expenses by remember { mutableStateOf(emptyList<Expense>()) }
     var categories by remember { mutableStateOf(emptyList<Category>()) }
-
-    DisposableEffectWithLifecycle(
-        onResume = {
-            if (isJWTExpired()) {
-                isJWTExpired = true
-                scope.launch {
-                    runCatching {
-                        client.post("login") {
-                            contentType(ContentType.Application.Json)
-                            setBody(LoginRequest())
-                        }.body<LoginResponse>()
-                    }.onSuccess {
-                        prefs.token = it.token
-                        isJWTExpired = false
-                    }
-                }
-            }
-        }
-    )
 
     fun calculateSavings() {
         totalMonthIncome = income.filter {
@@ -214,55 +180,52 @@ fun DashboardScreen() {
     FetchErrorSnackbar(incomeResponse.value, snackbarHostState, ::retryIncome)
     FetchErrorSnackbar(categoriesResponse.value, snackbarHostState, ::retryCategories)
 
-    if (!isJWTExpired) {
+    when (expensesResponse.value) {
+        is Response.Success -> {
+            isLoadingExpenses = false
 
-        when (expensesResponse.value) {
-            is Response.Success -> {
-                isLoadingExpenses = false
-
-                expenses =
-                    (expensesResponse.value as Response.Success<List<Expense>>).data
-            }
-
-            is Response.Error -> isLoadingExpenses = false
-
-            is Response.Loading -> {
-                isLoadingExpenses = true
-            }
+            expenses =
+                (expensesResponse.value as Response.Success<List<Expense>>).data
         }
 
-        when (incomeResponse.value) {
-            is Response.Success -> {
-                isLoadingIncome = false
+        is Response.Error -> isLoadingExpenses = false
 
-                income =
-                    (incomeResponse.value as Response.Success<List<Income>>).data
-            }
-
-            is Response.Error -> isLoadingIncome = false
-
-            is Response.Loading -> {
-                isLoadingIncome = true
-            }
+        is Response.Loading -> {
+            isLoadingExpenses = true
         }
-
-        when (categoriesResponse.value) {
-            is Response.Success -> {
-                isLoadingCategories = false
-
-                categories =
-                    (categoriesResponse.value as Response.Success<List<Category>>).data
-            }
-
-            is Response.Error -> isLoadingCategories = false
-
-            is Response.Loading -> {
-                isLoadingCategories = true
-            }
-        }
-
-        calculateSavings()
     }
+
+    when (incomeResponse.value) {
+        is Response.Success -> {
+            isLoadingIncome = false
+
+            income =
+                (incomeResponse.value as Response.Success<List<Income>>).data
+        }
+
+        is Response.Error -> isLoadingIncome = false
+
+        is Response.Loading -> {
+            isLoadingIncome = true
+        }
+    }
+
+    when (categoriesResponse.value) {
+        is Response.Success -> {
+            isLoadingCategories = false
+
+            categories =
+                (categoriesResponse.value as Response.Success<List<Category>>).data
+        }
+
+        is Response.Error -> isLoadingCategories = false
+
+        is Response.Loading -> {
+            isLoadingCategories = true
+        }
+    }
+
+    calculateSavings()
 
     val monthLabel = selectedDate.format(DateTimeFormatter.ofPattern("LLLL yyyy", LocalLocale.current.platformLocale))
     var showMonthYearPicker by remember { mutableStateOf(false) }
